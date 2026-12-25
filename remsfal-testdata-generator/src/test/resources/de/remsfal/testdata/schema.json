@@ -1,0 +1,813 @@
+{
+  "database": "19.0 (Debian 19.0-2.pgdg13+1)",
+  "driver": "42.7.13",
+  "migrations": [
+    "remsfal-platform-000-optimize-liquibase-tables",
+    "remsfal-platform-001-addresses-and-users",
+    "remsfal-platform-002-address-validations",
+    "remsfal-platform-003-projects",
+    "remsfal-platform-004-agreement",
+    "remsfal-platform-005-property",
+    "remsfal-platform-006-site",
+    "remsfal-platform-007-building",
+    "remsfal-platform-008-apartment",
+    "remsfal-platform-009-storage",
+    "remsfal-platform-010-commercial",
+    "remsfal-platform-011-user-authentication",
+    "remsfal-platform-013-organization",
+    "remsfal-platform-012-contractor",
+    "remsfal-platform-014-user-additional-email",
+    "remsfal-platform-015-project-organizations",
+    "remsfal-platform-017-rental-agreement-keys",
+    "remsfal-platform-017-user-identities",
+    "remsfal-platform-017-migrate-google-token-ids",
+    "remsfal-platform-018-apple-identity-columns",
+    "remsfal-platform-019-email-login-codes",
+    "remsfal-platform-019-email-login-attempts",
+    "remsfal-platform-020-project-managing-organization",
+    "remsfal-platform-021-project-read-only"
+  ],
+  "tables": {
+    "address_validations": {
+      "columns": [
+        {"name":"id","type":"integer","required":true,"defaultValue":null},
+        {"name":"country","type":"character varying(2)","required":true,"defaultValue":null},
+        {"name":"province","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"city","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"zip","type":"character varying(10)","required":true,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [],
+      "constraints": [
+        "UNIQUE (country, province, city, zip)"
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX address_validations_pkey ON public.address_validations USING btree (id)",
+        "CREATE INDEX idx_address_validation_zip_lookup ON public.address_validations USING btree (zip)",
+        "CREATE UNIQUE INDEX unique_city_per_zip ON public.address_validations USING btree (country, province, city, zip)"
+      ]
+    },
+    "addresses": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"street","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"city","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"zip","type":"character varying(10)","required":true,"defaultValue":null},
+        {"name":"province","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"country","type":"character varying(2)","required":true,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [],
+      "constraints": [],
+      "indexes": [
+        "CREATE UNIQUE INDEX addresses_pkey ON public.addresses USING btree (id)"
+      ]
+    },
+    "apartment_rents": {
+      "columns": [
+        {"name":"agreement_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"apartment_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"first_payment","type":"date","required":true,"defaultValue":null},
+        {"name":"last_payment","type":"date","required":false,"defaultValue":null},
+        {"name":"billing_cycle","type":"character varying(20)","required":true,"defaultValue":"'MONTHLY'::character varying"},
+        {"name":"basic_rent","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"operating_costs_prepayment","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"heating_costs_prepayment","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "apartment_id",
+        "first_payment"
+      ],
+      "references": [
+        {"column":"apartment_id","table":"apartments","target":"id"},
+        {"column":"agreement_id","table":"rental_agreements","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_apartment_rent_agreement_fk ON public.apartment_rents USING btree (agreement_id)",
+        "CREATE UNIQUE INDEX pk_apartment_rents ON public.apartment_rents USING btree (apartment_id, first_payment)"
+      ]
+    },
+    "apartments": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"project_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"building_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"title","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"location","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"description","type":"text","required":false,"defaultValue":null},
+        {"name":"living_space","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"usable_space","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"heating_space","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [
+        {"column":"building_id","table":"buildings","target":"id"},
+        {"column":"project_id","table":"projects","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE UNIQUE INDEX apartments_pkey ON public.apartments USING btree (id)",
+        "CREATE INDEX idx_apartment_building_fk ON public.apartments USING btree (building_id)",
+        "CREATE INDEX idx_apartment_project_fk ON public.apartments USING btree (project_id)"
+      ]
+    },
+    "building_rents": {
+      "columns": [
+        {"name":"agreement_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"building_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"first_payment","type":"date","required":true,"defaultValue":null},
+        {"name":"last_payment","type":"date","required":false,"defaultValue":null},
+        {"name":"billing_cycle","type":"character varying(20)","required":true,"defaultValue":"'MONTHLY'::character varying"},
+        {"name":"basic_rent","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"operating_costs_prepayment","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"heating_costs_prepayment","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "building_id",
+        "first_payment"
+      ],
+      "references": [
+        {"column":"building_id","table":"buildings","target":"id"},
+        {"column":"agreement_id","table":"rental_agreements","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_building_rent_agreement_fk ON public.building_rents USING btree (agreement_id)",
+        "CREATE UNIQUE INDEX pk_building_rents ON public.building_rents USING btree (building_id, first_payment)"
+      ]
+    },
+    "buildings": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"project_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"property_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"title","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"location","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"description","type":"text","required":false,"defaultValue":null},
+        {"name":"address_id","type":"uuid","required":false,"defaultValue":null},
+        {"name":"gross_floor_area","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"net_floor_area","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"construction_floor_area","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"living_space","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"usable_space","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"heating_space","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"commercial_heating_space","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [
+        {"column":"address_id","table":"addresses","target":"id"},
+        {"column":"project_id","table":"projects","target":"id"},
+        {"column":"property_id","table":"properties","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE UNIQUE INDEX buildings_pkey ON public.buildings USING btree (id)",
+        "CREATE INDEX idx_building_address_fk ON public.buildings USING btree (address_id)",
+        "CREATE INDEX idx_building_project_fk ON public.buildings USING btree (project_id)",
+        "CREATE INDEX idx_building_property_fk ON public.buildings USING btree (property_id)"
+      ]
+    },
+    "commercial_rents": {
+      "columns": [
+        {"name":"agreement_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"commercial_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"first_payment","type":"date","required":true,"defaultValue":null},
+        {"name":"last_payment","type":"date","required":false,"defaultValue":null},
+        {"name":"billing_cycle","type":"character varying(20)","required":true,"defaultValue":"'MONTHLY'::character varying"},
+        {"name":"basic_rent","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"operating_costs_prepayment","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"heating_costs_prepayment","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "commercial_id",
+        "first_payment"
+      ],
+      "references": [
+        {"column":"commercial_id","table":"commercials","target":"id"},
+        {"column":"agreement_id","table":"rental_agreements","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_commercial_rent_agreement_fk ON public.commercial_rents USING btree (agreement_id)",
+        "CREATE UNIQUE INDEX pk_commercial_rents ON public.commercial_rents USING btree (commercial_id, first_payment)"
+      ]
+    },
+    "commercials": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"project_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"building_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"title","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"location","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"description","type":"text","required":false,"defaultValue":null},
+        {"name":"net_floor_area","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"usable_floor_area","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"technical_service_area","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"traffic_area","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"heating_space","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [
+        {"column":"building_id","table":"buildings","target":"id"},
+        {"column":"project_id","table":"projects","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE UNIQUE INDEX commercials_pkey ON public.commercials USING btree (id)",
+        "CREATE INDEX idx_commercial_building_fk ON public.commercials USING btree (building_id)",
+        "CREATE INDEX idx_commercial_project_fk ON public.commercials USING btree (project_id)"
+      ]
+    },
+    "contractors": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"project_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"name","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"organization_id","type":"uuid","required":false,"defaultValue":null},
+        {"name":"email","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"phone","type":"character varying(15)","required":false,"defaultValue":null},
+        {"name":"address_id","type":"uuid","required":false,"defaultValue":null},
+        {"name":"trade","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"contact_person","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"remarks","type":"text","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [
+        {"column":"address_id","table":"addresses","target":"id"},
+        {"column":"organization_id","table":"organizations","target":"id"},
+        {"column":"project_id","table":"projects","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE UNIQUE INDEX contractors_pkey ON public.contractors USING btree (id)",
+        "CREATE INDEX idx_contractor_address_fk ON public.contractors USING btree (address_id)",
+        "CREATE INDEX idx_contractor_organization_fk ON public.contractors USING btree (organization_id)",
+        "CREATE INDEX idx_contractor_project_fk ON public.contractors USING btree (project_id)",
+        "CREATE UNIQUE INDEX unique_contractor_project_email ON public.contractors USING btree (project_id, email) WHERE (email IS NOT NULL)",
+        "CREATE UNIQUE INDEX unique_contractor_project_organization ON public.contractors USING btree (project_id, organization_id) WHERE (organization_id IS NOT NULL)"
+      ]
+    },
+    "email_login_attempts": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"email","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"ip_address","type":"character varying(45)","required":false,"defaultValue":null},
+        {"name":"type","type":"character varying(20)","required":true,"defaultValue":null},
+        {"name":"result","type":"character varying(20)","required":true,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [],
+      "constraints": [],
+      "indexes": [
+        "CREATE UNIQUE INDEX email_login_attempts_pkey ON public.email_login_attempts USING btree (id)",
+        "CREATE INDEX idx_email_login_attempts_email_created_at ON public.email_login_attempts USING btree (email, created_at)",
+        "CREATE INDEX idx_email_login_attempts_ip_created_at ON public.email_login_attempts USING btree (ip_address, created_at)"
+      ]
+    },
+    "email_login_codes": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"email","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"code_hash","type":"character varying(64)","required":true,"defaultValue":null},
+        {"name":"code_salt","type":"character varying(64)","required":true,"defaultValue":null},
+        {"name":"expires_at","type":"timestamp without time zone","required":true,"defaultValue":null},
+        {"name":"used_at","type":"timestamp without time zone","required":false,"defaultValue":null},
+        {"name":"attempts","type":"integer","required":true,"defaultValue":"0"},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [],
+      "constraints": [],
+      "indexes": [
+        "CREATE UNIQUE INDEX email_login_codes_pkey ON public.email_login_codes USING btree (id)",
+        "CREATE INDEX idx_email_login_codes_email ON public.email_login_codes USING btree (email)"
+      ]
+    },
+    "organization_employees": {
+      "columns": [
+        {"name":"organization_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"employee_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"employee_role","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "organization_id",
+        "employee_id"
+      ],
+      "references": [
+        {"column":"organization_id","table":"organizations","target":"id"},
+        {"column":"employee_id","table":"users","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_organization_employees_employee_fk ON public.organization_employees USING btree (employee_id)",
+        "CREATE UNIQUE INDEX pk_organization_employees ON public.organization_employees USING btree (organization_id, employee_id)"
+      ]
+    },
+    "organizations": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"name","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"email","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"phone","type":"character varying(15)","required":false,"defaultValue":null},
+        {"name":"address_id","type":"uuid","required":false,"defaultValue":null},
+        {"name":"trade","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"vat_identification_number","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [
+        {"column":"address_id","table":"addresses","target":"id"}
+      ],
+      "constraints": [
+        "UNIQUE (email)"
+      ],
+      "indexes": [
+        "CREATE INDEX idx_organizations_address_fk ON public.organizations USING btree (address_id)",
+        "CREATE INDEX idx_organizations_name_trgm ON public.organizations USING gin (lower((name)::text) gin_trgm_ops)",
+        "CREATE UNIQUE INDEX organizations_pkey ON public.organizations USING btree (id)",
+        "CREATE UNIQUE INDEX unique_organizations_email ON public.organizations USING btree (email)"
+      ]
+    },
+    "project_memberships": {
+      "columns": [
+        {"name":"project_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"user_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"member_role","type":"character varying(20)","required":true,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "project_id",
+        "user_id"
+      ],
+      "references": [
+        {"column":"project_id","table":"projects","target":"id"},
+        {"column":"user_id","table":"users","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_project_membership_user_fk ON public.project_memberships USING btree (user_id)",
+        "CREATE UNIQUE INDEX pk_project_membership ON public.project_memberships USING btree (project_id, user_id)"
+      ]
+    },
+    "project_organizations": {
+      "columns": [
+        {"name":"project_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"organization_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"organization_role","type":"character varying(20)","required":true,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "project_id",
+        "organization_id"
+      ],
+      "references": [
+        {"column":"organization_id","table":"organizations","target":"id"},
+        {"column":"project_id","table":"projects","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_project_organizations_organization_fk ON public.project_organizations USING btree (organization_id)",
+        "CREATE UNIQUE INDEX pk_project_organizations ON public.project_organizations USING btree (project_id, organization_id)"
+      ]
+    },
+    "projects": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"title","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"owner","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"care_of","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"billing_address_id","type":"uuid","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"managing_organization_id","type":"uuid","required":false,"defaultValue":null},
+        {"name":"read_only","type":"boolean","required":true,"defaultValue":"false"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [
+        {"column":"billing_address_id","table":"addresses","target":"id"},
+        {"column":"managing_organization_id","table":"organizations","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_projects_billing_address_fk ON public.projects USING btree (billing_address_id)",
+        "CREATE INDEX idx_projects_managing_organization_fk ON public.projects USING btree (managing_organization_id)",
+        "CREATE UNIQUE INDEX projects_pkey ON public.projects USING btree (id)"
+      ]
+    },
+    "properties": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"project_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"title","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"location","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"description","type":"text","required":false,"defaultValue":null},
+        {"name":"land_registry","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"cadastral_district","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"sheet_number","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"plot_number","type":"integer","required":false,"defaultValue":null},
+        {"name":"cadastral_section","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"plot","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"economy_type","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"plot_area","type":"integer","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [
+        {"column":"project_id","table":"projects","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_property_project_fk ON public.properties USING btree (project_id)",
+        "CREATE UNIQUE INDEX properties_pkey ON public.properties USING btree (id)"
+      ]
+    },
+    "property_rents": {
+      "columns": [
+        {"name":"agreement_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"property_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"first_payment","type":"date","required":true,"defaultValue":null},
+        {"name":"last_payment","type":"date","required":false,"defaultValue":null},
+        {"name":"billing_cycle","type":"character varying(20)","required":true,"defaultValue":"'MONTHLY'::character varying"},
+        {"name":"basic_rent","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"operating_costs_prepayment","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"heating_costs_prepayment","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "property_id",
+        "first_payment"
+      ],
+      "references": [
+        {"column":"property_id","table":"properties","target":"id"},
+        {"column":"agreement_id","table":"rental_agreements","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_property_rent_agreement_fk ON public.property_rents USING btree (agreement_id)",
+        "CREATE UNIQUE INDEX pk_property_rents ON public.property_rents USING btree (property_id, first_payment)"
+      ]
+    },
+    "rental_agreement_keys": {
+      "columns": [
+        {"name":"agreement_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"amount_of_keys","type":"integer","required":true,"defaultValue":null},
+        {"name":"issued_at","type":"date","required":false,"defaultValue":null},
+        {"name":"returned_at","type":"date","required":false,"defaultValue":null},
+        {"name":"key_description","type":"character varying(255)","required":false,"defaultValue":null}
+      ],
+      "primaryKey": [],
+      "references": [
+        {"column":"agreement_id","table":"rental_agreements","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_rental_agreement_keys_agreement_fk ON public.rental_agreement_keys USING btree (agreement_id)"
+      ]
+    },
+    "rental_agreement_tenants": {
+      "columns": [
+        {"name":"rental_agreement_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"tenant_id","type":"uuid","required":true,"defaultValue":null}
+      ],
+      "primaryKey": [
+        "rental_agreement_id",
+        "tenant_id"
+      ],
+      "references": [
+        {"column":"rental_agreement_id","table":"rental_agreements","target":"id"},
+        {"column":"tenant_id","table":"tenants","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_tenant_fk ON public.rental_agreement_tenants USING btree (tenant_id)",
+        "CREATE UNIQUE INDEX pk_rental_agreement_tenants ON public.rental_agreement_tenants USING btree (rental_agreement_id, tenant_id)"
+      ]
+    },
+    "rental_agreements": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"project_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"start_of_rental","type":"date","required":true,"defaultValue":null},
+        {"name":"end_of_rental","type":"date","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [
+        {"column":"project_id","table":"projects","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_rental_agreement_project_fk ON public.rental_agreements USING btree (project_id)",
+        "CREATE UNIQUE INDEX rental_agreements_pkey ON public.rental_agreements USING btree (id)"
+      ]
+    },
+    "site_rents": {
+      "columns": [
+        {"name":"agreement_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"site_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"first_payment","type":"date","required":true,"defaultValue":null},
+        {"name":"last_payment","type":"date","required":false,"defaultValue":null},
+        {"name":"billing_cycle","type":"character varying(20)","required":true,"defaultValue":"'MONTHLY'::character varying"},
+        {"name":"basic_rent","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"operating_costs_prepayment","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"heating_costs_prepayment","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "site_id",
+        "first_payment"
+      ],
+      "references": [
+        {"column":"agreement_id","table":"rental_agreements","target":"id"},
+        {"column":"site_id","table":"sites","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_site_rent_agreement_fk ON public.site_rents USING btree (agreement_id)",
+        "CREATE UNIQUE INDEX pk_site_rents ON public.site_rents USING btree (site_id, first_payment)"
+      ]
+    },
+    "sites": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"project_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"property_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"title","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"location","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"description","type":"text","required":false,"defaultValue":null},
+        {"name":"address_id","type":"uuid","required":false,"defaultValue":null},
+        {"name":"outdoor_area","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [
+        {"column":"address_id","table":"addresses","target":"id"},
+        {"column":"project_id","table":"projects","target":"id"},
+        {"column":"property_id","table":"properties","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_site_address_fk ON public.sites USING btree (address_id)",
+        "CREATE INDEX idx_site_project_fk ON public.sites USING btree (project_id)",
+        "CREATE INDEX idx_site_property_fk ON public.sites USING btree (property_id)",
+        "CREATE UNIQUE INDEX sites_pkey ON public.sites USING btree (id)"
+      ]
+    },
+    "storage_rents": {
+      "columns": [
+        {"name":"agreement_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"storage_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"first_payment","type":"date","required":true,"defaultValue":null},
+        {"name":"last_payment","type":"date","required":false,"defaultValue":null},
+        {"name":"billing_cycle","type":"character varying(20)","required":true,"defaultValue":"'MONTHLY'::character varying"},
+        {"name":"basic_rent","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"operating_costs_prepayment","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"heating_costs_prepayment","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "storage_id",
+        "first_payment"
+      ],
+      "references": [
+        {"column":"agreement_id","table":"rental_agreements","target":"id"},
+        {"column":"storage_id","table":"storages","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_storage_rent_agreement_fk ON public.storage_rents USING btree (agreement_id)",
+        "CREATE UNIQUE INDEX pk_storage_rents ON public.storage_rents USING btree (storage_id, first_payment)"
+      ]
+    },
+    "storages": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"project_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"building_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"title","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"location","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"description","type":"text","required":false,"defaultValue":null},
+        {"name":"usable_space","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"heating_space","type":"numeric(10,2)","required":false,"defaultValue":null},
+        {"name":"is_heated","type":"boolean","required":true,"defaultValue":"false"},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [
+        {"column":"building_id","table":"buildings","target":"id"},
+        {"column":"project_id","table":"projects","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_storage_building_fk ON public.storages USING btree (building_id)",
+        "CREATE INDEX idx_storage_project_fk ON public.storages USING btree (project_id)",
+        "CREATE UNIQUE INDEX storages_pkey ON public.storages USING btree (id)"
+      ]
+    },
+    "tenants": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"project_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"first_name","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"last_name","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"user_id","type":"uuid","required":false,"defaultValue":null},
+        {"name":"email","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"place_of_birth","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"date_of_birth","type":"date","required":false,"defaultValue":null},
+        {"name":"address_id","type":"uuid","required":false,"defaultValue":null},
+        {"name":"mobile_phone_number","type":"character varying(15)","required":false,"defaultValue":null},
+        {"name":"business_phone_number","type":"character varying(15)","required":false,"defaultValue":null},
+        {"name":"private_phone_number","type":"character varying(15)","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [
+        {"column":"address_id","table":"addresses","target":"id"},
+        {"column":"project_id","table":"projects","target":"id"},
+        {"column":"user_id","table":"users","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE INDEX idx_tenant_address_fk ON public.tenants USING btree (address_id)",
+        "CREATE INDEX idx_tenant_project_fk ON public.tenants USING btree (project_id)",
+        "CREATE INDEX idx_tenant_project_name_lookup ON public.tenants USING btree (project_id, lower((first_name)::text), lower((last_name)::text))",
+        "CREATE INDEX idx_tenant_user_fk ON public.tenants USING btree (user_id)",
+        "CREATE UNIQUE INDEX tenants_pkey ON public.tenants USING btree (id)",
+        "CREATE UNIQUE INDEX unique_tenant_project_email ON public.tenants USING btree (project_id, email) WHERE (email IS NOT NULL)",
+        "CREATE UNIQUE INDEX unique_tenant_project_user ON public.tenants USING btree (project_id, user_id) WHERE (user_id IS NOT NULL)"
+      ]
+    },
+    "user_additional_email": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"user_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"email","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"verified","type":"boolean","required":true,"defaultValue":"false"},
+        {"name":"verification_token","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"verification_token_expires_at","type":"timestamp without time zone","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [
+        {"column":"user_id","table":"users","target":"id"}
+      ],
+      "constraints": [
+        "UNIQUE (email)",
+        "UNIQUE (verification_token)"
+      ],
+      "indexes": [
+        "CREATE INDEX idx_user_additional_email_user_id ON public.user_additional_email USING btree (user_id)",
+        "CREATE UNIQUE INDEX unique_additional_email ON public.user_additional_email USING btree (email)",
+        "CREATE UNIQUE INDEX unique_additional_email_verification_token ON public.user_additional_email USING btree (verification_token)",
+        "CREATE UNIQUE INDEX user_additional_email_pkey ON public.user_additional_email USING btree (id)"
+      ]
+    },
+    "user_authentications": {
+      "columns": [
+        {"name":"user_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"refresh_token_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "user_id"
+      ],
+      "references": [
+        {"column":"user_id","table":"users","target":"id"}
+      ],
+      "constraints": [],
+      "indexes": [
+        "CREATE UNIQUE INDEX user_authentications_pkey ON public.user_authentications USING btree (user_id)"
+      ]
+    },
+    "user_identities": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"user_id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"provider","type":"character varying(20)","required":true,"defaultValue":null},
+        {"name":"subject","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"email","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"last_used_at","type":"timestamp without time zone","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"refresh_token","type":"character varying(1024)","required":false,"defaultValue":null},
+        {"name":"token_client_id","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"email_disabled","type":"boolean","required":true,"defaultValue":"false"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [
+        {"column":"user_id","table":"users","target":"id"}
+      ],
+      "constraints": [
+        "UNIQUE (provider, subject)"
+      ],
+      "indexes": [
+        "CREATE INDEX idx_user_identities_user_id ON public.user_identities USING btree (user_id)",
+        "CREATE UNIQUE INDEX unique_user_identity_provider_subject ON public.user_identities USING btree (provider, subject)",
+        "CREATE UNIQUE INDEX user_identities_pkey ON public.user_identities USING btree (id)"
+      ]
+    },
+    "users": {
+      "columns": [
+        {"name":"id","type":"uuid","required":true,"defaultValue":null},
+        {"name":"email","type":"character varying(255)","required":true,"defaultValue":null},
+        {"name":"authenticated_at","type":"timestamp without time zone","required":false,"defaultValue":null},
+        {"name":"first_name","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"last_name","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"place_of_birth","type":"character varying(255)","required":false,"defaultValue":null},
+        {"name":"date_of_birth","type":"date","required":false,"defaultValue":null},
+        {"name":"locale","type":"character varying(2)","required":false,"defaultValue":null},
+        {"name":"address_id","type":"uuid","required":false,"defaultValue":null},
+        {"name":"mobile_phone_number","type":"character varying(15)","required":false,"defaultValue":null},
+        {"name":"business_phone_number","type":"character varying(15)","required":false,"defaultValue":null},
+        {"name":"private_phone_number","type":"character varying(15)","required":false,"defaultValue":null},
+        {"name":"created_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"},
+        {"name":"modified_at","type":"timestamp without time zone","required":true,"defaultValue":"now()"}
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "references": [
+        {"column":"address_id","table":"addresses","target":"id"}
+      ],
+      "constraints": [
+        "UNIQUE (email)"
+      ],
+      "indexes": [
+        "CREATE INDEX idx_users_address_fk ON public.users USING btree (address_id)",
+        "CREATE UNIQUE INDEX unique_user_email ON public.users USING btree (email)",
+        "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)"
+      ]
+    }
+  }
+}

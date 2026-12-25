@@ -1,0 +1,7 @@
+{
+  "buildingsPerProperty": [1, 1, 1],
+  "unitsPerBuilding": 10,
+  "rentedPercent": 90,
+  "minContractorsPerProperty": 15,
+  "referenceDate": "2026-12-01"
+}
